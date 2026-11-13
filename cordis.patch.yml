@@ -1,0 +1,11 @@
+# Bundle layer for dsh-mobile-console.
+# One row mounts both halves: index.js (host API under /dsh-mobile-console)
+# and lib/client.js (the whale menu block in the sidebar foot).
+# Defaults live in src/host/state.js; override any of them here.
+- insert:
+    - id: dsh-mobile-console
+      name: dsh-mobile-console
+      config:
+        pairAccessDir: '~/.dsh/dsh-pair-access'
+        wardenUrl: 'http://127.0.0.1:3091'
+        wardenTokenFile: '~/.dsh/dsh-pair-access/warden.token'
