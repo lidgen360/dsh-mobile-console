@@ -47,12 +47,18 @@ function json(response) {
 }
 
 /** Register the console against a fake web server carrying one temp state dir. */
-function harness({ devices = [], panelKey = 'test-panel-key', principals = {} } = {}) {
+function harness({ devices = [], panelKey = 'test-panel-key', principals = {}, connectionViaGet = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-mobile-console-routes-'))
   if (devices.length > 0) fs.writeFileSync(path.join(dir, 'devices.json'), JSON.stringify(devices), 'utf8')
   if (panelKey !== null) fs.writeFileSync(path.join(dir, 'panel.key'), panelKey, 'utf8')
   const options = resolveOptions({ pairAccessDir: dir, wardenTokenFile: path.join(dir, 'missing.token') })
   let route = null
+  const connection = {
+    admit(req) {
+      const principal = principals[req.headers['x-test-principal']]
+      return principal === undefined ? { rejection: 401 } : { peer: { principal } }
+    },
+  }
   const webCtx = {
     webServer: {
       register(candidate) {
@@ -62,12 +68,13 @@ function harness({ devices = [], panelKey = 'test-panel-key', principals = {} } 
       getOrigin: () => 'http://127.0.0.1:3080',
       port: 1,
     },
-    connection: {
-      admit(req) {
-        const principal = principals[req.headers['x-test-principal']]
-        return principal === undefined ? { rejection: 401 } : { peer: { principal } }
-      },
-    },
+  }
+  // A context composed without the nested `connection` inject still resolves the
+  // service through `get`, which the route handler treats as the fallback.
+  if (connectionViaGet) {
+    webCtx.get = (name) => (name === 'connection' ? connection : undefined)
+  } else {
+    webCtx.connection = connection
   }
   registerRoutes(webCtx, options)
   assert.ok(route !== null, 'prefix route registered')
@@ -116,6 +123,20 @@ test('owner by panel key reads /status with warden honestly unavailable', async 
     assert.equal(data.warden.error, 'warden-unavailable')
     assert.equal(data.devices.count, 0)
     assert.equal(typeof data.harness.pid, 'number')
+  } finally {
+    context.cleanup()
+  }
+})
+
+test('the browser peer is admitted through connection even when only ctx.get has it', async () => {
+  const context = harness({
+    connectionViaGet: true,
+    principals: { owner: { kind: 'owner' } },
+  })
+  try {
+    const response = await context.call('GET', '/status', { headers: { 'x-test-principal': 'owner' } })
+    assert.equal(response.state.status, 200)
+    assert.equal(json(response).you.kind, 'owner')
   } finally {
     context.cleanup()
   }

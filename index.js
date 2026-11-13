@@ -14,8 +14,12 @@ import { resolveOptions } from './src/host/state.js'
 export const name = 'dsh-mobile-console'
 
 /**
- * `webServer` is optional on purpose. Connection is read lazily through the
- * context inside the route handler, so a profile without it still activates.
+ * `webServer` is optional on purpose: headless, SDK and ACP profiles have no
+ * browser and must still load this bundle. The nested inject asks for
+ * `connection` too, because the route handler admits the browser by calling
+ * `connection.admit(req)` — a service missing from the inject face is not
+ * available on the child context, and every browser request would look
+ * anonymous.
  */
 export const inject = []
 
@@ -25,7 +29,7 @@ export const inject = []
  */
 export function apply(ctx, config) {
   const options = resolveOptions(config)
-  ctx.inject(['webServer'], (webCtx) => {
+  ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(() => registerRoutes(webCtx, options), 'dsh-mobile-console: http api')
   })
 }

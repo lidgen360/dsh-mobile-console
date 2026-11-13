@@ -340,7 +340,11 @@ function sendWardenResult(res, result) {
 function principalOf(webCtx, options, req, url) {
   if (matchesPanelKey(options, url.searchParams.get('key'))) return { kind: 'owner', via: 'panel-key' }
   try {
+    // The nested `ctx.inject(['webServer', 'connection'], …)` puts `connection`
+    // on the route context; `get` is the fallback for a context composed before
+    // that inject face existed.
     const connection = webCtx.connection
+      ?? (typeof webCtx.get === 'function' ? webCtx.get('connection') : undefined)
     const admission = typeof connection?.admit === 'function' ? connection.admit(req) : undefined
     const peer = admission && 'peer' in admission ? admission.peer : undefined
     const principal = peer?.principal
