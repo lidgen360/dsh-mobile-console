@@ -11,11 +11,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
+/**
+ * Каталог состояния харнеса. На сервере DSH_HOME часто не `~/.dsh` (отдельный
+ * диск, другой пользователь), поэтому дефолты обязаны идти за ним, а не
+ * хардкодить домашний каталог: иначе консоль не находит ни ключ панели,
+ * ни токен warden.
+ */
+export const DSH_HOME_DIR = (process.env.DSH_HOME ?? '').trim() !== ''
+  ? (process.env.DSH_HOME).trim()
+  : '~/.dsh'
+
 /** Contract §5 defaults; a row config may override any of them. */
 export const DEFAULTS = {
-  pairAccessDir: '~/.dsh/dsh-pair-access',
+  pairAccessDir: `${DSH_HOME_DIR}/dsh-pair-access`,
   wardenUrl: 'http://127.0.0.1:3091',
-  wardenTokenFile: '~/.dsh/dsh-pair-access/warden.token',
+  wardenTokenFile: `${DSH_HOME_DIR}/dsh-pair-access/warden.token`,
 }
 
 /** Expand a leading `~` and make the path absolute, like the shell would. */
@@ -35,9 +45,20 @@ export function expandHome(value) {
 export function resolveOptions(config) {
   const row = config && typeof config === 'object' ? config : {}
   const pairAccessDir = expandHome(row.pairAccessDir ?? DEFAULTS.pairAccessDir)
+  // Порт warden мог быть занят и переназначен установщиком — уважаем warden.json.
+  let wardenUrl = String(row.wardenUrl ?? DEFAULTS.wardenUrl)
+  if (row.wardenUrl === undefined) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(pairAccessDir, 'warden.json'), 'utf8'))
+      const port = Number(parsed?.port)
+      if (Number.isInteger(port) && port > 0) wardenUrl = `http://127.0.0.1:${port}`
+    } catch {
+      /* файла нет — остаётся дефолтный порт */
+    }
+  }
   return {
     pairAccessDir,
-    wardenUrl: String(row.wardenUrl ?? DEFAULTS.wardenUrl).replace(/\/+$/, ''),
+    wardenUrl: wardenUrl.replace(/\/+$/, ''),
     wardenTokenFile: expandHome(row.wardenTokenFile ?? DEFAULTS.wardenTokenFile),
   }
 }
