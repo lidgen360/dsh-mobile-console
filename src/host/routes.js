@@ -124,7 +124,13 @@ async function handle(req, res, webCtx, options) {
     }
     if (req.method === 'POST') {
       if (!caps.backup) return forbiddenAction(res, 'main')
-      sendWardenResult(res, await callWarden(options, 'POST', '/backup', {}))
+      // Профиль бэкапа приходит из меню: «я» (память помощника) или рабочие папки.
+      const body = await readJson(req).catch(() => ({}))
+      const profile = body && typeof body.profile === 'string' ? body.profile : 'agent'
+      sendWardenResult(res, await callWarden(options, 'POST', '/backup', {
+        profile,
+        git: body && body.git === true,
+      }))
       return
     }
     return methodNotAllowed(res, 'GET, POST')
