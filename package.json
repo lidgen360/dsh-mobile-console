@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-console",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DSH Mobile console — a whale menu block in the Harness sidebar with paired devices, backups, owner panel link, and harness/server controls through warden.",
   "keywords": [
     "deepseek-harness",
@@ -48,8 +48,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test tests/",
-    "check": "node --check index.js && node --check lib/client.js && node --test tests/"
+    "test": "node --test tests/*.test.js",
+    "check": "node --check index.js && node --check lib/client.js && node --test tests/*.test.js"
   },
   "author": {
     "name": "DSH Mobile"
