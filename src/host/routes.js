@@ -33,8 +33,11 @@ export function registerRoutes(webCtx, options) {
   return webCtx.webServer.register({
     kind: 'prefix',
     path: BASE,
-    handler: (req, res) => {
-      handle(req, res, webCtx, options).catch((error) => {
+    // The console authenticates callers itself: by the owner's browser peer,
+    // a paired-device credential, or the owner panel key in the query.
+    auth: 'anonymous',
+    handler: (req, res, peer) => {
+      handle(req, res, webCtx, options, peer).catch((error) => {
         process.stderr.write(`\n[dsh-mobile-console] ${error?.message ?? String(error)}\n`)
         if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'internal' })
         else res.end()
@@ -48,8 +51,9 @@ export function registerRoutes(webCtx, options) {
  * @param {object} res ServerResponse
  * @param {object} webCtx context carrying webServer and connection
  * @param {object} options resolved options
+ * @param {object} [peer] the Peer the WebServer admitted for this request (0.3.0+)
  */
-async function handle(req, res, webCtx, options) {
+async function handle(req, res, webCtx, options, peer) {
   const url = new URL(req.url ?? '/', 'http://console.invalid')
   const pathname = url.pathname
 
@@ -62,7 +66,7 @@ async function handle(req, res, webCtx, options) {
     return
   }
 
-  const principal = principalOf(webCtx, options, req, url)
+  const principal = principalOf(webCtx, options, req, url, peer)
   const caps = capabilities(principal)
   const sub = pathname.slice(BASE.length) || '/'
 
@@ -86,7 +90,11 @@ async function handle(req, res, webCtx, options) {
     sendJson(res, 200, {
       ok: true,
       devices: listDevices(options),
-      panelUrl: panelUrl(options, () => webCtx.webServer.getOrigin()),
+      // The printed panel link carries the owner key. A paired device must never
+      // receive it: with the key the device could mint a scope=full code, grant
+      // itself full access, disable 2FA and revoke other devices, i.e. escalate
+      // from "phone with scoped chats" to owner. Owner browsers still get it.
+      panelUrl: ownerOnlyPanelUrl(principal, webCtx, options),
       you: youOf(principal, caps),
     })
     return
@@ -191,7 +199,7 @@ async function statusRoute(res, webCtx, options, principal, caps) {
       : { ok: false, error: warden.error, hint: warden.hint },
     devices: { count: devices.length },
     backup,
-    pairing: { panelUrl: panelUrl(options, () => webCtx.webServer.getOrigin()) },
+    pairing: { panelUrl: ownerOnlyPanelUrl(principal, webCtx, options) },
     you: youOf(principal, caps),
   })
 }
@@ -343,16 +351,28 @@ function sendWardenResult(res, result) {
  * Who is calling: the owner by browser peer or panel key, a paired device by its
  * admitted principal, or nobody.
  */
-function principalOf(webCtx, options, req, url) {
+function principalOf(webCtx, options, req, url, admittedPeer) {
   if (matchesPanelKey(options, url.searchParams.get('key'))) return { kind: 'owner', via: 'panel-key' }
   try {
+    // 0.3.0+: the WebServer admits the route and passes the Peer as the last
+    // handler argument. Prefer it; re-admitting the raw request is the fallback
+    // for 0.2.x, where handlers receive no Peer.
+    const passed = admittedPeer ?? undefined
     // The nested `ctx.inject(['webServer', 'connection'], …)` puts `connection`
     // on the route context; `get` is the fallback for a context composed before
     // that inject face existed.
     const connection = webCtx.connection
       ?? (typeof webCtx.get === 'function' ? webCtx.get('connection') : undefined)
-    const admission = typeof connection?.admit === 'function' ? connection.admit(req) : undefined
-    const peer = admission && 'peer' in admission ? admission.peer : undefined
+    // 0.3.0 splits credential verification into `connection.authentication`;
+    // reading it through the `connection` proxy without injecting it throws,
+    // so look it up with ctx.get(). 0.2.x falls back to connection.admit().
+    const authentication = typeof webCtx.get === 'function' ? webCtx.get('connection.authentication', false) : undefined
+    const admission = passed !== undefined
+      ? undefined
+      : authentication !== undefined && typeof authentication.authenticate === 'function'
+        ? authentication.authenticate(req)
+        : typeof connection?.admit === 'function' ? connection.admit(req) : undefined
+    const peer = passed ?? (admission && 'peer' in admission ? admission.peer : undefined)
     const principal = peer?.principal
     if (principal?.kind === 'owner') return { kind: 'owner', via: 'browser' }
     if (principal?.kind === 'paired-device') {
@@ -367,6 +387,24 @@ function principalOf(webCtx, options, req, url) {
     // An absent Connection service means an unauthenticated caller, not a crash.
   }
   return { kind: 'anonymous' }
+}
+
+/**
+ * Owner panel link for the popover — owner only.
+ *
+ * The link is the pair-access panel URL with the panel key in the query, so it
+ * authorizes everything: pairing new devices (any scope), the full-access
+ * switch, 2FA, revoking devices. A paired device is a *delegated* principal and
+ * must not be able to escalate to owner, so it gets no link at all.
+ *
+ * @param {{kind?: string}} principal caller resolved by {@link principalOf}
+ * @param {object} webCtx live route context with the web server
+ * @param {object} options resolved console options
+ * @returns {string|null} link for the owner, null for every device
+ */
+function ownerOnlyPanelUrl(principal, webCtx, options) {
+  if (principal?.kind !== 'owner') return null
+  return panelUrl(options, () => webCtx.webServer.getOrigin())
 }
 
 /** @returns {{read: boolean, restart: boolean, backup: boolean, server: boolean, devices: boolean, role: string}} */

@@ -128,6 +128,37 @@ test('owner by panel key reads /status with warden honestly unavailable', async 
   }
 })
 
+/** A paired device as it appears in the registry and as an admitted principal. */
+const DEVICE = { id: 'd1', name: 'Pixel', scope: 'folders', role: 'member', createdAt: '2026-12-04T00:00:00.000Z' }
+
+test('the owner panel link goes to the owner only', async () => {
+  const context = harness({
+    devices: [DEVICE],
+    principals: { phone: { kind: 'paired-device', deviceId: 'd1' } },
+  })
+  try {
+    const asOwner = await context.call('GET', '/devices', { key: 'test-panel-key' })
+    assert.equal(asOwner.state.status, 200)
+    assert.equal(typeof json(asOwner).panelUrl, 'string')
+    assert.ok(json(asOwner).panelUrl.includes('/dsh-pair/panel'))
+
+    // A paired phone must not receive the keyed panel link: with it the device
+    // could mint a full-scope code, grant itself full access and disable 2FA.
+    const asPhone = await context.call('GET', '/devices', { headers: { 'x-test-principal': 'phone' } })
+    assert.equal(asPhone.state.status, 200)
+    assert.equal(json(asPhone).panelUrl, null)
+    assert.equal(json(asPhone).you.kind, 'paired-device')
+
+    const phoneStatus = await context.call('GET', '/status', { headers: { 'x-test-principal': 'phone' } })
+    assert.equal(json(phoneStatus).pairing.panelUrl, null)
+
+    const ownerStatus = await context.call('GET', '/status', { key: 'test-panel-key' })
+    assert.equal(typeof json(ownerStatus).pairing.panelUrl, 'string')
+  } finally {
+    context.cleanup()
+  }
+})
+
 test('the browser peer is admitted through connection even when only ctx.get has it', async () => {
   const context = harness({
     connectionViaGet: true,

@@ -4,7 +4,7 @@
 меню со спаренными устройствами, полным доступом, бэкапами, ссылкой на панель
 владельца и кнопками перезапуска харнеса/сервера.
 
-Контракт API и зоны ответственности: `../dsh-pair-access/docs/archive/SENIOR-VERSION.md`
+Контракт API и зоны ответственности: [SENIOR-VERSION.md](https://github.com/kvaziman85-dotcom/dsh-pair-access/blob/main/docs/archive/SENIOR-VERSION.md)
 (§5 — Console API, §9 — зоны записи, §10 — критерии приёмки; архив — история решений,
 код и этот README — источник истины).
 
@@ -80,7 +80,7 @@ Warden недоступен → `503 {ok:false, error:"warden-unavailable", hint
 
 ```bash
 # из сессии Harness с full access: plugin_manager action=install_bundle,
-# target=/Users/ila/Sites/dsh-mobile-console (перезапуск не нужен)
+# target=/path/to/dsh-mobile-console (перезапуск не нужен)
 
 node --check index.js && node --check lib/client.js
 node --test tests/                                    # юнит-тесты проекций и отказа warden
@@ -102,3 +102,23 @@ curl -s "http://127.0.0.1:3080/dsh-mobile-console/status?key=$(cat ~/.dsh/dsh-pa
   `502 pair-access-endpoint-missing` с подсказкой, локальный реестр не правится.
 - Визуальная проверка без управления браузером ограничена: тема и вид китёнка
   проверяются по CSS-токенам и регистрации слота.
+
+## Нашли баг?
+
+Если что-то не работает или ведёт себя странно, [создайте issue](https://github.com/kvaziman85-dotcom/dsh-mobile-console/issues/new?template=bug_report.md).
+Приложите скриншот, версию консоли и DeepSeek Harness, ОС и Node.js, шаги до ошибки и лог:
+так починим быстрее. Идеи и вопросы тоже приветствуются в
+[Issues](https://github.com/kvaziman85-dotcom/dsh-mobile-console/issues).
+
+> Уязвимости и утечки ключей не в Issues, а приватно: [SECURITY.md](SECURITY.md).
+
+## Сделано в Lidgen 360
+
+[![Lidgen 360](assets/whale.svg)](https://lidogenerator.top/?utm_source=dsh-mobile-console&utm_medium=readme&utm_campaign=brand)
+
+Консоль развивает команда [Lidgen 360](https://lidogenerator.top/?utm_source=dsh-mobile-console&utm_medium=readme&utm_campaign=brand) —
+сайты и лендинги, которые приносят клиентов.
+
+## Лицензия
+
+MIT © 2026 Lidgen 360 — см. [LICENSE](LICENSE).
