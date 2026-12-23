@@ -8,7 +8,7 @@ DeepSeek Harness. Ключи панели и warden остаются на маш
 
 **Не создавайте публичный issue.** Используйте приватный канал:
 
-- **Private Vulnerability Reporting:** https://github.com/kvaziman85-dotcom/dsh-mobile-console/security/advisories/new
+- **Private Vulnerability Reporting:** https://github.com/lidgen360/dsh-mobile-console/security/advisories/new
 - если вкладка Security недоступна, напишите на hello@lidogenerator.top с темой «dsh-mobile-console security».
 
 В отчёте: версию консоли и DeepSeek Harness, ОС и Node.js, шаги воспроизведения и оценку
